@@ -1,3 +1,7 @@
+## <small>0.21.1 (2026-12-01)</small>
+
+* fix(media): Convert .mov files to .mp4 for cross-browser playback ([6eca833](https://github.com/freshers-co-ltd/freshers-tech-app/commit/6eca833))
+
 ## 0.21.0 (2026-10-21)
 
 * feat(cleanings): Allow hosts to delete their own cleanings ([ae14158](https://github.com/freshers-co-ltd/freshers-tech-app/commit/ae14158))
