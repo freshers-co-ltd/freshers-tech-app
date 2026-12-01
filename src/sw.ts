@@ -8,6 +8,36 @@ import { NetworkFirst, StaleWhileRevalidate } from 'workbox-strategies';
 
 declare let self: ServiceWorkerGlobalScope;
 
+function isJwtPayload(value: unknown): value is { exp?: unknown } {
+	return typeof value === 'object' && value !== null;
+}
+
+function isSignedUrlExpired(url: URL): boolean {
+	const token = url.searchParams.get('token');
+	if (!token) {
+		return false;
+	}
+
+	const payload = token.split('.')[1];
+	if (!payload) {
+		return true;
+	}
+
+	try {
+		const normalized = payload.replace(/-/g, '+').replace(/_/g, '/');
+		const paddingLength = (4 - (normalized.length % 4)) % 4;
+		const decoded: unknown = JSON.parse(
+			atob(normalized.padEnd(normalized.length + paddingLength, '=')),
+		);
+		if (!isJwtPayload(decoded)) {
+			return true;
+		}
+		return typeof decoded.exp === 'number' && decoded.exp * 1000 <= Date.now();
+	} catch {
+		return true;
+	}
+}
+
 precacheAndRoute(self.__WB_MANIFEST);
 
 registerRoute(
@@ -25,10 +55,47 @@ registerRoute(
 );
 
 registerRoute(
-	({ url }) => url.hostname.includes('supabase.co') && url.pathname.startsWith('/storage/v1/'),
+	({ url, request }) =>
+		request.method === 'GET' &&
+		url.hostname.includes('supabase.co') &&
+		url.pathname.startsWith('/storage/v1/'),
 	new StaleWhileRevalidate({
-		cacheName: 'supabase-storage',
+		cacheName: 'supabase-storage-v2',
 		plugins: [
+			{
+				cacheKeyWillBeUsed: async ({ request }) => {
+					const url = new URL(request.url);
+					url.searchParams.delete('token');
+					return url.href;
+				},
+				cachedResponseWillBeUsed: async ({ cachedResponse, request }) => {
+					if (!cachedResponse) {
+						return null;
+					}
+					if (cachedResponse.type === 'opaque') {
+						return null;
+					}
+					if (cachedResponse.status !== 200) {
+						return null;
+					}
+					if (isSignedUrlExpired(new URL(request.url))) {
+						return null;
+					}
+					return cachedResponse;
+				},
+				cacheWillUpdate: async ({ response }) => {
+					if (!response) {
+						return null;
+					}
+					if (response.type === 'opaque') {
+						return null;
+					}
+					if (response.status !== 200) {
+						return null;
+					}
+					return response;
+				},
+			},
 			new ExpirationPlugin({
 				maxEntries: 100,
 				maxAgeSeconds: 60 * 60 * 24 * 7,

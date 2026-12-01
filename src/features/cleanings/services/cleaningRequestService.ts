@@ -34,7 +34,13 @@ export const normaliseCleaningRequest = (item: RawCleaningRequestQueryResult): C
 		property: propertyData || null,
 		tasks: item.cleaning_tasks || [],
 		cleaner: cleanerData || null,
-		evidence: item.evidence || [],
+		evidence: (item.evidence || [])
+			.filter((media) => media.deleted_at === null)
+			.map((media) => ({
+				id: media.id,
+				media_url: media.media_url,
+				type: media.type,
+			})),
 		report: reportData || null,
 	};
 };
@@ -60,7 +66,7 @@ export const cleaningRequestService = {
                     full_name, 
                     avatar_url
                 ),
-                evidence:evidence_media (id, media_url, type),
+                evidence:evidence_media (id, media_url, type, deleted_at),
                 cleaning_tasks (
                     id,
                     description,
@@ -109,7 +115,7 @@ export const cleaningRequestService = {
                 *,
                 property:properties (*),
                 cleaner:profiles_public!cleanings_cleaner_id_fkey (full_name, avatar_url),
-                evidence:evidence_media (id, media_url, type),
+                evidence:evidence_media (id, media_url, type, deleted_at),
                 cleaning_tasks (id, description, is_completed, is_custom),
                 cleaning_reports (broken_items_report, low_supplies_report, created_at)
             `)

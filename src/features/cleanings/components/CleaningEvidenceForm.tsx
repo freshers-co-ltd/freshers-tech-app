@@ -17,6 +17,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { VideoThumbnail } from '@/components/VideoThumbnail';
 import { DICT } from '@/dictionary';
+import { useEvidenceFiles } from '@/features/cleanings/hooks/useEvidenceFiles';
 import { useBucketConfig } from '@/hooks/useBucketConfig';
 import { useObjectUrls } from '@/hooks/useObjectUrls';
 
@@ -92,7 +93,7 @@ const FileSvgDraw = ({ accept }: { accept?: Record<string, string[]> }) => {
 };
 
 export function CleaningEvidenceForm({ onSubmit, onCancel }: CleaningEvidenceFormProps) {
-	const [files, setFiles] = useState<File[] | null>([]);
+	const { files, onFilesChange, waitForConversions } = useEvidenceFiles();
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const bucketConfig = useBucketConfig('cleaning-media', {
 		'image/*': ['.jpg', '.jpeg', '.png'],
@@ -123,14 +124,18 @@ export function CleaningEvidenceForm({ onSubmit, onCancel }: CleaningEvidenceFor
 	const handleFormSubmit = async (values: EvidenceFormValues) => {
 		setIsSubmitting(true);
 		try {
-			await onSubmit(values, files || []);
+			const { files: readyFiles, hasConversionError } = await waitForConversions();
+			if (hasConversionError) {
+				return;
+			}
+			await onSubmit(values, readyFiles);
 		} finally {
 			setIsSubmitting(false);
 		}
 	};
 
-	const onFilesChange = (newFiles: File[] | null) => {
-		setFiles(newFiles);
+	const handleFilesChange = (newFiles: File[] | null) => {
+		onFilesChange(newFiles);
 		form.setValue('has_evidence', !!(newFiles && newFiles.length > 0), {
 			shouldValidate: form.formState.isSubmitted,
 		});
@@ -234,7 +239,7 @@ export function CleaningEvidenceForm({ onSubmit, onCancel }: CleaningEvidenceFor
 					<FieldLabel>{DICT.CLEANINGS.DETAIL.EVIDENCE.FORM.LABELS.CLEANING_EVIDENCE}</FieldLabel>
 					<FileUploader
 						value={files}
-						onValueChange={onFilesChange}
+						onValueChange={handleFilesChange}
 						dropzoneOptions={{
 							maxFiles: 20,
 							maxSize: bucketConfig.maxSize,

@@ -18,6 +18,7 @@ export const DICT = {
 			REASSIGN: 'Reassign',
 			REQUEST_CLEANING: 'Request Cleaning',
 			RESET_PASSWORD: 'Reset Password',
+			RETRY: 'Try Again',
 			SAVE: 'Save',
 			SAVE_CHANGES: 'Save Changes',
 			SEND_INVITATION: 'Send Invitation',
@@ -354,6 +355,10 @@ export const DICT = {
 				MEDIA_ALT: 'Evidence',
 				WARNING: 'Media evidence will be automatically deleted in {days} day(s).',
 				EXPIRED: 'Media evidence has been automatically removed.',
+				VIDEO_TIMEOUT: {
+					TITLE: 'Video is taking too long',
+					DESCRIPTION: 'Check your connection and try again.',
+				},
 				FORM: {
 					LABELS: {
 						BROKEN_ITEMS: 'Any broken or damaged items?',
@@ -373,6 +378,7 @@ export const DICT = {
 					VALIDATION: {
 						EVIDENCE_REQUIRED: 'At least one photo or video of evidence is required',
 						UPLOAD_FAILED: '{count} file(s) failed to upload.',
+						PROCESSING_FAILED: 'Some videos could not be processed. Please try a different format.',
 						BROKEN_ITEMS: 'Describe any broken or damaged items or confirm there are none',
 						LOW_SUPPLIES: 'Describe any low supplies or confirm there are none',
 					},

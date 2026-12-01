@@ -95,7 +95,12 @@ interface RawCleaningRequestQueryResult extends CleaningDetails {
 		| { full_name: string; avatar_url: string | null }
 		| { full_name: string; avatar_url: string | null }[]
 		| null;
-	evidence: { id: string; media_url: string; type: Database['public']['Enums']['media_type'] }[];
+	evidence: {
+		id: string;
+		media_url: string;
+		type: Database['public']['Enums']['media_type'];
+		deleted_at: string | null;
+	}[];
 	cleaning_reports:
 		| {
 				broken_items_report: string | null;

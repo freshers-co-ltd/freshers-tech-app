@@ -618,6 +618,14 @@ function MediaPlayerImpl(props: MediaPlayerProps) {
 			return;
 		}
 
+		const handleTimeUpdate = () => onTimeUpdate?.(mediaElement.currentTime);
+		const handleVolumeChange = () => {
+			onVolumeChange?.(mediaElement.volume);
+			onMuted?.(mediaElement.muted);
+		};
+		const handleMediaError = () => onMediaError?.(mediaElement.error);
+		const handleFullscreenChange = () => onFullscreenChange?.(!!document.fullscreenElement);
+
 		if (onPlay) {
 			mediaElement.addEventListener('play', onPlay);
 		}
@@ -628,21 +636,16 @@ function MediaPlayerImpl(props: MediaPlayerProps) {
 			mediaElement.addEventListener('ended', onEnded);
 		}
 		if (onTimeUpdate) {
-			mediaElement.addEventListener('timeupdate', () => onTimeUpdate?.(mediaElement.currentTime));
+			mediaElement.addEventListener('timeupdate', handleTimeUpdate);
 		}
 		if (onVolumeChange) {
-			mediaElement.addEventListener('volumechange', () => {
-				onVolumeChange?.(mediaElement.volume);
-				onMuted?.(mediaElement.muted);
-			});
+			mediaElement.addEventListener('volumechange', handleVolumeChange);
 		}
 		if (onMediaError) {
-			mediaElement.addEventListener('error', () => onMediaError?.(mediaElement.error));
+			mediaElement.addEventListener('error', handleMediaError);
 		}
 		if (onFullscreenChange) {
-			document.addEventListener('fullscreenchange', () =>
-				onFullscreenChange?.(!!document.fullscreenElement),
-			);
+			document.addEventListener('fullscreenchange', handleFullscreenChange);
 		}
 
 		return () => {
@@ -656,23 +659,16 @@ function MediaPlayerImpl(props: MediaPlayerProps) {
 				mediaElement.removeEventListener('ended', onEnded);
 			}
 			if (onTimeUpdate) {
-				mediaElement.removeEventListener('timeupdate', () =>
-					onTimeUpdate?.(mediaElement.currentTime),
-				);
+				mediaElement.removeEventListener('timeupdate', handleTimeUpdate);
 			}
 			if (onVolumeChange) {
-				mediaElement.removeEventListener('volumechange', () => {
-					onVolumeChange?.(mediaElement.volume);
-					onMuted?.(mediaElement.muted);
-				});
+				mediaElement.removeEventListener('volumechange', handleVolumeChange);
 			}
 			if (onMediaError) {
-				mediaElement.removeEventListener('error', () => onMediaError?.(mediaElement.error));
+				mediaElement.removeEventListener('error', handleMediaError);
 			}
 			if (onFullscreenChange) {
-				document.removeEventListener('fullscreenchange', () =>
-					onFullscreenChange?.(!!document.fullscreenElement),
-				);
+				document.removeEventListener('fullscreenchange', handleFullscreenChange);
 			}
 			if (volumeIndicatorTimeoutRef.current) {
 				clearTimeout(volumeIndicatorTimeoutRef.current);
@@ -961,6 +957,93 @@ function MediaPlayerLoading(props: MediaPlayerLoadingProps) {
 	);
 }
 
+interface MediaPlayerTimeoutProps extends DivProps {
+	label: string;
+	description: string;
+	retryLabel: string;
+	timeoutMs?: number;
+	asChild?: boolean;
+}
+
+function MediaPlayerTimeout(props: MediaPlayerTimeoutProps) {
+	const {
+		label,
+		description,
+		retryLabel,
+		timeoutMs = 15000,
+		asChild,
+		className,
+		children,
+		...timeoutProps
+	} = props;
+
+	const context = useMediaPlayerContext('MediaPlayerTimeout');
+	const isLoading = useMediaSelector((state) => state.mediaLoading ?? false);
+	const [isTimedOut, setIsTimedOut] = React.useState(false);
+	const timeoutRef = React.useRef<NodeJS.Timeout | null>(null);
+
+	React.useEffect(() => {
+		if (!isLoading) {
+			setIsTimedOut(false);
+			if (timeoutRef.current) {
+				clearTimeout(timeoutRef.current);
+				timeoutRef.current = null;
+			}
+			return;
+		}
+
+		timeoutRef.current = setTimeout(() => {
+			setIsTimedOut(true);
+			timeoutRef.current = null;
+		}, timeoutMs);
+
+		return () => {
+			if (timeoutRef.current) {
+				clearTimeout(timeoutRef.current);
+				timeoutRef.current = null;
+			}
+		};
+	}, [isLoading, timeoutMs]);
+
+	const onRetry = React.useCallback(() => {
+		setIsTimedOut(false);
+		context.mediaRef.current?.load();
+	}, [context.mediaRef]);
+
+	if (!isTimedOut) {
+		return null;
+	}
+
+	const TimeoutPrimitive = asChild ? SlotPrimitive.Slot : 'div';
+
+	return (
+		<TimeoutPrimitive
+			role="alert"
+			data-slot="media-player-timeout"
+			{...timeoutProps}
+			className={cn(
+				'pointer-events-auto absolute inset-0 z-50 flex flex-col items-center justify-center bg-black/80 text-white backdrop-blur-sm',
+				className,
+			)}>
+			{children ?? (
+				<div className="flex max-w-md flex-col items-center gap-4 px-6 py-8 text-center">
+					<AlertTriangleIcon className="size-12 text-destructive" />
+					<div className="flex flex-col gap-px text-center">
+						<h3 className="font-semibold text-xl tracking-tight">{label}</h3>
+						<p className="text-balance text-muted-foreground text-sm leading-relaxed">
+							{description}
+						</p>
+					</div>
+					<Button variant="secondary" size="sm" onClick={onRetry}>
+						<RefreshCcwIcon />
+						{retryLabel}
+					</Button>
+				</div>
+			)}
+		</TimeoutPrimitive>
+	);
+}
+
 interface MediaPlayerErrorProps extends DivProps {
 	error?: MediaError | null;
 	label?: string;
@@ -986,8 +1069,19 @@ function MediaPlayerError(props: MediaPlayerErrorProps) {
 	const context = useMediaPlayerContext('MediaPlayerError');
 	const isFullscreen = useMediaSelector((state) => state.mediaIsFullscreen ?? false);
 	const mediaError = useMediaSelector((state) => state.mediaError);
+	const [mediaElementError, setMediaElementError] = React.useState<MediaError | null>(null);
 
-	const error = errorProp ?? mediaError;
+	React.useEffect(() => {
+		const mediaElement = context.mediaRef.current;
+		if (!mediaElement) {
+			return;
+		}
+		const onError = () => setMediaElementError(mediaElement.error);
+		mediaElement.addEventListener('error', onError);
+		return () => mediaElement.removeEventListener('error', onError);
+	}, [context.mediaRef]);
+
+	const error = errorProp ?? mediaElementError ?? mediaError;
 
 	const labelId = React.useId();
 	const descriptionId = React.useId();
@@ -1019,6 +1113,7 @@ function MediaPlayerError(props: MediaPlayerErrorProps) {
 				}
 			}
 
+			setMediaElementError(null);
 			setActionState((prev) => ({ ...prev, retryPending: false }));
 		});
 	}, [context.mediaRef, onRetryProp]);
@@ -2986,6 +3081,7 @@ export {
 	MediaPlayerSeekForward,
 	MediaPlayerSettings,
 	MediaPlayerTime,
+	MediaPlayerTimeout,
 	MediaPlayerTooltip,
 	MediaPlayerVideo,
 	MediaPlayerVolume,
