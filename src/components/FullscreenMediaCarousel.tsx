@@ -22,12 +22,13 @@ import {
 	MediaPlayerSeekBackward,
 	MediaPlayerSeekForward,
 	MediaPlayerTime,
+	MediaPlayerTimeout,
 	MediaPlayerVideo,
 	MediaPlayerVolume,
 	MediaPlayerVolumeIndicator,
 } from '@/components/ui/media-player';
+import { DICT } from '@/dictionary';
 import { useCarousel } from '@/hooks/useCarousel';
-import { getMimeType } from '@/lib/mediaService';
 import { ImageWithFallback } from './ImageWithFallback';
 
 interface MediaItem {
@@ -56,15 +57,13 @@ export function FullscreenMediaCarousel({
 		[media],
 	);
 
-	const [videoErrors, setVideoErrors] = useState<Set<number>>(new Set());
+	const [videoPoster, setVideoPoster] = useState<string>('');
 
 	const { currentIndex, nextImage, prevImage, setActiveImage } = useCarousel({
 		images: urls,
 		initialImage: initialMedia || safeMedia[0]?.url,
 		isKeyboardEnabled: open,
 	});
-
-	const currentVideoHasErrored = videoErrors.has(currentIndex);
 
 	const generatePoster = useCallback((videoUrl: string): Promise<string> => {
 		return new Promise((resolve) => {
@@ -96,8 +95,6 @@ export function FullscreenMediaCarousel({
 			setTimeout(() => resolve(''), 3000);
 		});
 	}, []);
-
-	const [videoPoster, setVideoPoster] = useState<string>('');
 
 	useEffect(() => {
 		if (safeMedia[currentIndex]?.type === 'video' && safeMedia[currentIndex]?.url) {
@@ -193,20 +190,19 @@ export function FullscreenMediaCarousel({
 				)}
 
 				<div className="flex-1 w-full h-full flex items-center justify-center">
-					{safeMedia[currentIndex]?.type === 'video' && !currentVideoHasErrored ? (
-						<MediaPlayer
-							key={currentIndex}
-							className="w-full max-h-full"
-							onMediaError={() => {
-								setVideoErrors((prev) => new Set(prev).add(currentIndex));
-							}}>
-							<MediaPlayerVideo className="bg-black" poster={videoPoster}>
-								<source
-									src={safeMedia[currentIndex]?.url}
-									type={getMimeType(safeMedia[currentIndex]?.url ?? '')}
-								/>
+					{safeMedia[currentIndex]?.type === 'video' ? (
+						<MediaPlayer key={currentIndex} className="w-full h-full">
+							<MediaPlayerVideo
+								className="bg-black object-contain h-full w-full"
+								poster={videoPoster}>
+								<source src={safeMedia[currentIndex]?.url} />
 							</MediaPlayerVideo>
 							<MediaPlayerLoading />
+							<MediaPlayerTimeout
+								label={DICT.CLEANINGS.DETAIL.EVIDENCE.VIDEO_TIMEOUT.TITLE}
+								description={DICT.CLEANINGS.DETAIL.EVIDENCE.VIDEO_TIMEOUT.DESCRIPTION}
+								retryLabel={DICT.COMMON.ACTIONS.RETRY}
+							/>
 							<MediaPlayerError />
 							<MediaPlayerVolumeIndicator />
 							<MediaPlayerControls className="flex-col items-start">
